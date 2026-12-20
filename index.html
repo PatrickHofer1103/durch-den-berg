@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Durch den Berg – die Reise eines Wassertropfens</title>
+    <meta name="description" content="Vom Dachstein bis in dein Glas: eine scrollbare Geschichte über das Grundwasser in Oberösterreich.">
+    <link rel="stylesheet" href="lib/lenis.css">
+    <link rel="stylesheet" href="css/style.css">
+
+    <!-- Bibliotheken -->
+    <script src="lib/gsap.min.js" defer></script>
+    <script src="lib/ScrollTrigger.min.js" defer></script>
+    <script src="lib/SplitText.min.js" defer></script>
+    <script src="lib/DrawSVGPlugin.min.js" defer></script>
+    <script src="lib/MotionPathPlugin.min.js" defer></script>
+    <script src="lib/lenis.min.js" defer></script>
+
+    <!-- Objekte laden: VOR der Hauptdatei -->
+    <script src="js/data.js" defer></script>
+    <!-- JS Hauptcode -->
+    <script src="js/main.js" defer></script>
+</head>
+<body>
+
+    <!-- Ladeanzeige -->
+    <div id="lader" aria-live="polite">
+        <svg class="lader-tropfen" viewBox="0 0 100 100" aria-hidden="true">
+            <defs><clipPath id="lader-form"><path d="M50 6 C50 6 20 46 20 64 a30 30 0 0 0 60 0 C80 46 50 6 50 6 Z"/></clipPath></defs>
+            <rect class="lader-wasser" clip-path="url(#lader-form)" x="0" y="100" width="100" height="100"/>
+            <path class="lader-rand" d="M50 6 C50 6 20 46 20 64 a30 30 0 0 0 60 0 C80 46 50 6 50 6 Z"/>
+        </svg>
+        <p class="lader-zahl"><span id="lader-prozent">0</span> %</p>
+    </div>
+
+    <!-- Abfrage: Musik ja/nein -->
+    <div id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-titel">
+        <div class="gate-inner">
+            <svg class="gate-tropfen" viewBox="0 0 40 56" aria-hidden="true">
+                <path d="M20 2 C20 2 4 24 4 36 a16 16 0 0 0 32 0 C36 24 20 2 20 2 Z"/>
+            </svg>
+            <h1 id="gate-titel">Durch den Berg</h1>
+            <p>Diese Geschichte hat Musik und Geräusche. Mit Kopfhörern klingt sie am besten.</p>
+            <div class="gate-buttons">
+                <button id="mit-ton" class="btn btn-voll">Mit Ton starten</button>
+                <button id="ohne-ton" class="btn btn-leer">Ohne Ton</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Eigener Mauszeiger -->
+    <div id="wellen" aria-hidden="true"></div>
+    <div id="zeiger" aria-hidden="true">
+        <svg viewBox="0 0 26 28"><path d="M3 2 L3 21 L8 16.5 L11.5 24.5 L14.8 23 L11.4 15.3 L18 15.3 Z"/></svg>
+    </div>
+
+    <!-- Filter für "Titel wie unter Wasser" -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <filter id="unterwasser" x="-5%" y="-20%" width="110%" height="140%">
+            <feTurbulence id="uw-turb" type="fractalNoise" baseFrequency="0.012 0.03" numOctaves="2" seed="3" result="rauschen"/>
+            <feDisplacementMap id="uw-disp" in="SourceGraphic" in2="rauschen" scale="0" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+    </svg>
+
+    <!-- Lichtspiel unter Wasser -->
+    <div id="licht" aria-hidden="true">
+        <svg width="480" height="270" viewBox="0 0 480 270">
+            <filter id="kaustik" x="0" y="0" width="100%" height="100%">
+                <feTurbulence type="turbulence" baseFrequency="0.014 0.022" numOctaves="2" seed="8">
+                    <animate attributeName="baseFrequency" dur="16s" values="0.014 0.022;0.018 0.026;0.014 0.022" repeatCount="indefinite"/>
+                </feTurbulence>
+                <feColorMatrix type="matrix" values="0 0 0 0 0.62  0 0 0 0 0.9  0 0 0 0 1  -3.2 0 0 0 1.05"/>
+            </filter>
+            <rect width="480" height="270" filter="url(#kaustik)"/>
+        </svg>
+    </div>
+
+    <!-- Hintergrund-Atmosphäre (Schnee, Staub, Blasen …) -->
+    <canvas id="atmo" aria-hidden="true"></canvas>
+    <div id="nebel" aria-hidden="true"><span></span><span></span><span></span></div>
+
+    <!-- Roter Faden: Höhenmesser -->
+    <aside id="messer" aria-label="Wo der Tropfen gerade ist">
+        <div class="messer-zeile">
+            <span class="messer-wert"><span id="hoehe">2995</span> m</span>
+            <span class="messer-label">Seehöhe</span>
+        </div>
+        <div class="messer-leiste"><div id="messer-fuellung"></div><div id="messer-marken"></div><div id="messer-tropfen"></div></div>
+        <div class="messer-zeile">
+            <span class="messer-wert" id="ort">Hoher Dachstein</span>
+            <span class="messer-label" id="unterwegs">gerade gelandet</span>
+        </div>
+    </aside>
+
+    <!-- Kapitel-Navigation -->
+    <nav id="kapitel" aria-label="Kapitel"></nav>
+
+    <!-- Ton-Steuerung -->
+    <button id="ton" class="ton-aus" aria-label="Musik ein- oder ausschalten">
+        <span></span><span></span><span></span><span></span>
+    </button>
+
+    <!-- Hier werden die Szenen aus data.js eingefügt -->
+    <main id="story"></main>
+
+    <footer id="fuss">
+        <h2 class="fuss-titel">Der ganze Weg.</h2>
+        <p class="fuss-intro">Vom Gipfel bis ins Glas. Klick auf eine Station, um noch einmal hinzuspringen.</p>
+        <div id="profil"></div>
+
+        <div class="fuss-unten">
+            <div class="fuss-marke">
+                <p class="fuss-name">Durch den Berg</p>
+                <p>Ein Beitrag zum Jugend Award Wasser 2027<br>„Wasser • schützen • nützen • leben“</p>
+                <p class="fuss-autor">Serkan Can Polat – HTL Leonding, IT-Medientechnik</p>
+            </div>
+            <div class="fuss-quellen">
+                <p class="fuss-kopf">Quellen</p>
+                <ul>
+                    <li>Land Oberösterreich – Wasserversorgung</li>
+                    <li>Oö. Umweltbericht 2024</li>
+                    <li>BMLUK – Trinkwasserverbrauch</li>
+                    <li>Geologische Bundesanstalt – Karstwasser Dachstein</li>
+                </ul>
+            </div>
+            <button id="nach-oben" class="btn btn-hell">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                Zurück zum Gipfel
+            </button>
+        </div>
+    </footer>
+
+</body>
+</html>
